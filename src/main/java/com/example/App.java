@@ -9,75 +9,132 @@ public class App {
         String user = "root"; // Your database username
         String password = "44GLZz7SaJ4GjO9kuHTULbbA";
 
-        try {
-            // Establishing connection
-            Connection conn = DriverManager.getConnection(url, user, password);
-            Statement statement = conn.createStatement();
+        try (Connection conn = DriverManager.getConnection(url, user, password)) {
+            System.out.println("Connection successful!");
 
-            System.out.println("connection successful!");
+            insertStudent(conn);
+            updateStudent(conn);
+            getStudentsByMajor(conn);
+            callGetStudentsByMajor(conn);
+            callGetAverageGPA(conn);
+            insertStudentWithGeneratedKey(conn);
+            simulateSQLError(conn);
 
-            // Your JDBC code here
-            ResultSet resultSet = statement.executeQuery("SELECT * FROM Students");
-            while (resultSet.next()) {
-                System.out.println("Student ID: " + resultSet.getInt("StudentID"));
-                System.out.println("Name: " + resultSet.getString("Name"));
-                System.out.println("Major: " + resultSet.getString("Major"));
-            }
-
-            resultSet = statement.executeQuery(
-                    "SELECT * FROM Students WHERE Major = 'Computer Science'");
-            System.out.println("Students with major of Computer Science");
-            while (resultSet.next()) {
-                System.out.println("Name: " + resultSet.getString("Name"));
-            }
-
-            resultSet = statement.executeQuery(
-                    "SELECT * FROM Students ORDER BY GPA DESC");
-            System.out.println("Printing students with descending GPAs");
-
-            while (resultSet.next()) {
-                System.out.println("Name: " + resultSet.getString("Name"));
-                System.out.println("GPA: " + resultSet.getDouble("GPA"));
-            }
-
-            resultSet = statement.executeQuery(
-                    "SELECT * FROM Students ORDER BY GPA DESC LIMIT 5");
-            System.out.println("Limiting resultset to 5");
-            while (resultSet.next()) {
-                System.out.println("Name: " + resultSet.getString("Name"));
-            }
-
-            resultSet = statement.executeQuery(
-                    "SELECT Major, COUNT(*) AS StudentCount FROM Students GROUP BY Major");
-
-            System.out.println("Count students by major");
-
-            while (resultSet.next()) {
-                System.out.println("Major: " + resultSet.getString("Major"));
-                System.out.println("Number of Students: " + resultSet.getInt("StudentCount"));
-            }
-
-            resultSet = statement.executeQuery(
-                    "SELECT Students.Name, Courses.CourseName " +
-                            "FROM Students " +
-                            "INNER JOIN Enrollments ON Students.StudentID = Enrollments.StudentID " +
-                            "INNER JOIN Courses ON Enrollments.CourseID = Courses.CourseID");
-
-            System.out.println("Retrieve Student Names and Their Courses");
-
-            while (resultSet.next()) {
-                System.out.println("Student: " + resultSet.getString("Name"));
-                System.out.println("Course: " + resultSet.getString("CourseName"));
-            }
-
-            System.out.println("Retrieve Students Without a Declared Major");
-
-            while (resultSet.next()) {
-                System.out.println("Name: " + resultSet.getString("Name"));
-            }
+            System.out.println("------------------------");
+            System.out.println("Finish!");
 
         } catch (SQLException e) {
             e.printStackTrace();
         }
     }
+
+    public static void insertStudent(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Insert data into the Students table");
+
+        try (PreparedStatement preparedStatement = conn.prepareStatement(
+                "INSERT INTO Students (Name, Major, GPA) VALUES (?, ?, ?)")) {
+            preparedStatement.setString(1, "Alice Johnson");
+            preparedStatement.setString(2, "Computer Science");
+            preparedStatement.setDouble(3, 3.8);
+
+            int rowsAffected = preparedStatement.executeUpdate();
+            System.out.println("Rows inserted: " + rowsAffected);
+        }
+    }
+
+    public static void updateStudent(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Update Students with GPA of 3.9 and name of Alice");
+
+        try (PreparedStatement preparedStatement = conn.prepareStatement(
+                "UPDATE Students SET GPA = ? WHERE Name = ?")) {
+            preparedStatement.setDouble(1, 3.9);
+            preparedStatement.setString(2, "Alice Johnson");
+
+            int rowsAffected = preparedStatement.executeUpdate();
+            System.out.println("Rows updated: " + rowsAffected);
+        }
+    }
+
+    public static void getStudentsByMajor(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Get all students with major of Computer Science");
+
+        try (PreparedStatement preparedStatement = conn.prepareStatement(
+                "SELECT * FROM Students WHERE Major = ?")) {
+            preparedStatement.setString(1, "Computer Science");
+
+            ResultSet resultSet = preparedStatement.executeQuery();
+            while (resultSet.next()) {
+                System.out.println("Name: " + resultSet.getString("Name"));
+                System.out.println("GPA: " + resultSet.getDouble("GPA"));
+            }
+        }
+    }
+
+    public static void callGetStudentsByMajor(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Calling stored procedure GetStudentsByMajor");
+
+        try (CallableStatement callableStatement = conn.prepareCall("{CALL GetStudentsByMajor(?)}")) {
+            callableStatement.setString(1, "Computer Science");
+
+            ResultSet resultSet = callableStatement.executeQuery();
+            while (resultSet.next()) {
+                System.out.println("Name: " + resultSet.getString("Name"));
+                System.out.println("GPA: " + resultSet.getDouble("GPA"));
+            }
+        }
+    }
+
+    public static void callGetAverageGPA(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Calling stored procedure GetAverageGPA");
+
+        try (CallableStatement callableStatement = conn.prepareCall("{CALL GetAverageGPA(?)}")) {
+            callableStatement.registerOutParameter(1, java.sql.Types.DOUBLE);
+            callableStatement.execute();
+
+            double avgGPA = callableStatement.getDouble(1);
+            System.out.println("Average GPA: " + avgGPA);
+        }
+    }
+
+
+    public static void insertStudentWithGeneratedKey(Connection conn) throws SQLException {
+        System.out.println("------------------------");
+        System.out.println("Insert student and retrieve generated key");
+
+        try (PreparedStatement preparedStatement = conn.prepareStatement(
+                "INSERT INTO Students (Name, Major, GPA) VALUES (?, ?, ?)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            preparedStatement.setString(1, "John Doe");
+            preparedStatement.setString(2, "Mathematics");
+            preparedStatement.setDouble(3, 3.6);
+
+            preparedStatement.executeUpdate();
+
+            ResultSet generatedKeys = preparedStatement.getGeneratedKeys();
+            if (generatedKeys.next()) {
+                int newStudentID = generatedKeys.getInt(1);
+                System.out.println("Generated Student ID: " + newStudentID);
+            }
+        }
+    }
+
+
+    public static void simulateSQLError(Connection conn) {
+        System.out.println("------------------------");
+        System.out.println("Simulating SQL Error");
+
+        try (PreparedStatement preparedStatement = conn.prepareStatement(
+                "SELECT * FROM NonExistentTable")) {
+            preparedStatement.executeQuery();
+        } catch (SQLException e) {
+            System.err.println("SQL Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
 }
